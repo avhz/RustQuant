@@ -98,3 +98,7 @@ pub use sequences::*;
 /// Statistic trait.
 pub mod statistic;
 pub use statistic::*;
+
+/// Value-at-Risk and Expected Shortfall computation.
+pub mod var;
+pub use var::*;
