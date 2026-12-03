@@ -35,7 +35,10 @@ use crate::statistic::Statistic;
 /// ```
 #[must_use]
 pub fn historical_var(returns: Vec<f64>, alpha: f64) -> f64 {
-    assert!(!returns.is_empty(), "Returns must have at least one element.");
+    assert!(
+        !returns.is_empty(),
+        "Returns must have at least one element."
+    );
     assert!(
         (0.0..=1.0).contains(&alpha),
         "Alpha must be between 0 and 1."
@@ -62,11 +65,11 @@ pub fn historical_var(returns: Vec<f64>, alpha: f64) -> f64 {
 /// ```
 #[must_use]
 pub fn parametric_var(returns: Vec<f64>, alpha: f64) -> f64 {
-    assert!(returns.len() > 1, "Returns must have at least two elements.");
     assert!(
-        alpha > 0.0 && alpha < 1.0,
-        "Alpha must be between 0 and 1."
+        returns.len() > 1,
+        "Returns must have at least two elements."
     );
+    assert!(alpha > 0.0 && alpha < 1.0, "Alpha must be between 0 and 1.");
 
     let mu = returns.mean();
     let sigma = returns.population_standard_deviation();
@@ -92,7 +95,10 @@ pub fn parametric_var(returns: Vec<f64>, alpha: f64) -> f64 {
 /// ```
 #[must_use]
 pub fn expected_shortfall(returns: Vec<f64>, alpha: f64) -> f64 {
-    assert!(!returns.is_empty(), "Returns must have at least one element.");
+    assert!(
+        !returns.is_empty(),
+        "Returns must have at least one element."
+    );
     assert!(
         (0.0..=1.0).contains(&alpha),
         "Alpha must be between 0 and 1."
@@ -123,7 +129,9 @@ mod tests_var {
     fn test_historical_var_known() {
         // Sorted: -5%, ..., +4% (10 points). type-7 q(0.05): h = 9*0.05 = 0.45,
         // interpolate -5% -> -4% gives -4.55%, so VaR = 0.0455.
-        let returns = vec![-0.05, -0.04, -0.03, -0.02, -0.01, 0.00, 0.01, 0.02, 0.03, 0.04];
+        let returns = vec![
+            -0.05, -0.04, -0.03, -0.02, -0.01, 0.00, 0.01, 0.02, 0.03, 0.04,
+        ];
         let var = historical_var(returns, 0.05);
         assert_approx_equal!(var, 0.0455, EPS);
     }
@@ -141,7 +149,9 @@ mod tests_var {
 
     #[test]
     fn test_expected_shortfall_bounds_var() {
-        let returns = vec![-0.05, -0.04, -0.03, -0.02, -0.01, 0.00, 0.01, 0.02, 0.03, 0.04];
+        let returns = vec![
+            -0.05, -0.04, -0.03, -0.02, -0.01, 0.00, 0.01, 0.02, 0.03, 0.04,
+        ];
         let es = expected_shortfall(returns.clone(), 0.05);
         let var = historical_var(returns, 0.05);
         assert!(es >= var, "expected shortfall must bound VaR");
