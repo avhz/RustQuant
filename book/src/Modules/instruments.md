@@ -27,3 +27,27 @@ The output will look something like this:
 ```rust,noplayground
 {{#include ../../../examples/examples/option_pricing_vanilla.rs:output}}
 ```
+
+## Binary (Digital) Options
+
+Binary options pay a fixed lump sum when the option finishes in-the-money:
+`BinaryType::CashOrNothing` pays `BinaryOption::payout`, while
+`BinaryType::AssetOrNothing` pays the terminal underlying price.
+The `strike` is the level the underlying is compared against, and is distinct
+from the cash `payout`.
+
+```rust,noplayground
+{{#include ../../../examples/examples/option_pricing_binary.rs:option_definition}}
+```
+
+Digital options work with any generalised Black-Scholes-Merton model:
+
+```rust,noplayground
+{{#include ../../../examples/examples/option_pricing_binary.rs:option_pricing}}
+```
+
+The output will look something like this:
+
+```rust,noplayground
+{{#include ../../../examples/examples/option_pricing_binary.rs:output}}
+```
