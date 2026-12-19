@@ -18,7 +18,7 @@
 //! | Asian         |❌|✅|❌|❌|❌|
 //! | Barrier       |❌|✅|❌|❌|❌|
 //! | Basket        |❌|❌|❌|❌|❌|
-//! | Binary        |❌|✅|❌|❌|❌|
+//! | Binary        |✅|✅|❌|❌|✅|
 //! | Chooser       |❌|❌|❌|❌|❌|
 //! | Cliquet       |❌|❌|❌|❌|❌|
 //! | Compound      |❌|❌|❌|❌|❌|
@@ -34,6 +34,8 @@
 //!
 //! - Closed-form price solutions:
 //!   - [x] Generalised Black-Scholes-Merton
+//!   - [x] Digital (binary) options under Generalised Black-Scholes-Merton
+//!     (cash-or-nothing and asset-or-nothing, price plus delta/gamma/vega)
 //!   - [x] Bachelier and Modified Bachelier
 //!   - [x] Heston Model
 //!

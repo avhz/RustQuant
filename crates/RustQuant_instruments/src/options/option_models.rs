@@ -301,7 +301,10 @@ impl Sabr02 {
 // FUNCTIONS AND TRAIT IMPLS
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-mod bsm {
+// The pricing formulas are shared with the digital option pricer in
+// `options/binary.rs`, hence the crate-visible module and parameter accessors.
+pub(crate) mod bsm {
+    use super::{GbsmModel, GbsmParameters};
     use RustQuant_math::{Distribution, N};
 
     #[inline]
@@ -522,6 +525,210 @@ mod bsm {
 
         (put_vomma(s, k, t, r, b, v) / v) * (d1 * d2 - d1 / d2 + d2 / d1 - 1.0)
     }
+
+    // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    // DIGITAL (BINARY) OPTIONS
+    //
+    // Cash-or-nothing pays a fixed cash amount `payout` if the terminal price
+    // finishes beyond the strike. Asset-or-nothing pays the terminal price
+    // itself. Both are derived in Haug's *Complete Guide to Option Pricing
+    // Formulas* (sections 4.2.5 and 4.2.6).
+    //
+    // Vanilla decompositions hold, which is a good sanity check:
+    // `call = asset_or_nothing_call - k * cash_or_nothing_call(payout = 1)`.
+    // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    // ~~~~~~~~~~~~~
+    // CASH-OR-NOTHING
+    // ~~~~~~~~~~~~~
+
+    #[inline]
+    pub(crate) fn cash_or_nothing(
+        model: &impl GbsmModel,
+        k: f64,
+        t: f64,
+        payout: f64,
+        call: bool,
+    ) -> f64 {
+        let GbsmParameters { s, r, b, v } = model.parameters();
+
+        let d2 = d2(s, k, t, b, v);
+
+        let probability = if call { N.cdf(d2) } else { N.cdf(-d2) };
+
+        payout * (-r * t).exp() * probability
+    }
+
+    #[inline]
+    pub(crate) fn cash_or_nothing_delta(
+        model: &impl GbsmModel,
+        k: f64,
+        t: f64,
+        payout: f64,
+        call: bool,
+    ) -> f64 {
+        let GbsmParameters { s, r, b, v } = model.parameters();
+
+        let d2 = d2(s, k, t, b, v);
+
+        let delta = payout * (-r * t).exp() * N.pdf(d2) / (s * v * t.sqrt());
+
+        if call {
+            delta
+        } else {
+            -delta
+        }
+    }
+
+    #[inline]
+    pub(crate) fn cash_or_nothing_gamma(
+        model: &impl GbsmModel,
+        k: f64,
+        t: f64,
+        payout: f64,
+        call: bool,
+    ) -> f64 {
+        let GbsmParameters { s, r, b, v } = model.parameters();
+
+        let d1 = d1(s, k, t, b, v);
+        let d2 = d2(s, k, t, b, v);
+
+        let gamma = -payout * (-r * t).exp() * N.pdf(d2) * d1 / (s * s * v * v * t);
+
+        if call {
+            gamma
+        } else {
+            -gamma
+        }
+    }
+
+    #[inline]
+    pub(crate) fn cash_or_nothing_vega(
+        model: &impl GbsmModel,
+        k: f64,
+        t: f64,
+        payout: f64,
+        call: bool,
+    ) -> f64 {
+        let GbsmParameters { s, r, b, v } = model.parameters();
+
+        let d1 = d1(s, k, t, b, v);
+        let d2 = d2(s, k, t, b, v);
+
+        let vega = -payout * (-r * t).exp() * N.pdf(d2) * d1 / v;
+
+        if call {
+            vega
+        } else {
+            -vega
+        }
+    }
+
+    // ~~~~~~~~~~~~~~
+    // ASSET-OR-NOTHING
+    // ~~~~~~~~~~~~~~
+
+    #[inline]
+    pub(crate) fn asset_or_nothing(model: &impl GbsmModel, k: f64, t: f64, call: bool) -> f64 {
+        let GbsmParameters { s, r, b, v } = model.parameters();
+
+        let d1 = d1(s, k, t, b, v);
+
+        let probability = if call { N.cdf(d1) } else { N.cdf(-d1) };
+
+        s * ((b - r) * t).exp() * probability
+    }
+
+    #[inline]
+    pub(crate) fn asset_or_nothing_delta(
+        model: &impl GbsmModel,
+        k: f64,
+        t: f64,
+        call: bool,
+    ) -> f64 {
+        let GbsmParameters { s, r, b, v } = model.parameters();
+
+        let d1 = d1(s, k, t, b, v);
+
+        let discount = ((b - r) * t).exp();
+        let density = N.pdf(d1) / (v * t.sqrt());
+
+        if call {
+            discount * (N.cdf(d1) + density)
+        } else {
+            discount * (N.cdf(-d1) - density)
+        }
+    }
+
+    #[inline]
+    pub(crate) fn asset_or_nothing_gamma(
+        model: &impl GbsmModel,
+        k: f64,
+        t: f64,
+        call: bool,
+    ) -> f64 {
+        let GbsmParameters { s, r, b, v } = model.parameters();
+
+        let d1 = d1(s, k, t, b, v);
+        let d2 = d2(s, k, t, b, v);
+
+        let gamma = -((b - r) * t).exp() * N.pdf(d1) * d2 / (s * v * v * t);
+
+        if call {
+            gamma
+        } else {
+            -gamma
+        }
+    }
+
+    #[inline]
+    pub(crate) fn asset_or_nothing_vega(model: &impl GbsmModel, k: f64, t: f64, call: bool) -> f64 {
+        let GbsmParameters { s, r, b, v } = model.parameters();
+
+        let d1 = d1(s, k, t, b, v);
+        let d2 = d2(s, k, t, b, v);
+
+        let vega = -s * ((b - r) * t).exp() * N.pdf(d1) * d2 / v;
+
+        if call {
+            vega
+        } else {
+            -vega
+        }
+    }
+}
+
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+// DIGITAL OPTION PARAMETERS
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+/// The `(s, r, b, v)` parameters shared by the generalised
+/// Black-Scholes-Merton variants.
+///
+/// Exists so that the digital formulas in `bsm` (and the digital option pricer
+/// in `options/binary.rs`) can read a model's parameters without widening the
+/// per-model accessors or `GeneralisedBlackScholesMerton`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct GbsmParameters {
+    /// Spot (or forward) price of the underlying.
+    pub(crate) s: f64,
+    /// Risk-free (or domestic) interest rate.
+    pub(crate) r: f64,
+    /// Cost of carry, `b = r - q`.
+    pub(crate) b: f64,
+    /// Volatility.
+    pub(crate) v: f64,
+}
+
+/// Crate-private view of the parameters of a generalised
+/// Black-Scholes-Merton model.
+///
+/// Deliberately separate from `GeneralisedBlackScholesMerton`, which only
+/// covers European vanilla options and their Greeks. `impl_gbsm!` implements
+/// it for every model variant that trait is implemented for.
+pub(crate) trait GbsmModel {
+    /// The model's `(s, r, b, v)` parameters.
+    fn parameters(&self) -> GbsmParameters;
 }
 
 macro_rules! impl_gbsm {
@@ -631,6 +838,18 @@ macro_rules! impl_gbsm {
                 match option_type {
                     TypeFlag::Call => bsm::call_ultima(self.s(), k, t, self.r(), self.b(), self.v),
                     TypeFlag::Put => bsm::put_ultima(self.s(), k, t, self.r(), self.b(), self.v),
+                }
+            }
+        }
+
+        impl GbsmModel for $gbsm_variant {
+            #[inline]
+            fn parameters(&self) -> GbsmParameters {
+                GbsmParameters {
+                    s: self.s(),
+                    r: self.r(),
+                    b: self.b(),
+                    v: self.v,
                 }
             }
         }
